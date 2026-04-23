@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MalariaScope | Gateway</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .hero-section {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #0a1f12 0%, #020d08 100%);
+        }
+        .hero-title { font-family: var(--font-display); font-size: 5rem; color: #fff; margin-bottom: 40px; text-shadow: 0 0 40px rgba(0, 255, 106, 0.2); }
+        
+        .nav-container { display: flex; gap: 30px; z-index: 10; }
+        
+        .nav-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 50px 40px;
+            width: 320px;
+            text-align: center;
+            border-radius: 24px;
+            transition: 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .nav-card:hover {
+            border-color: var(--green);
+            transform: translateY(-15px);
+            box-shadow: 0 20px 60px rgba(0, 255, 106, 0.15);
+            background: rgba(0, 255, 106, 0.02);
+        }
+
+        .nav-card i { font-size: 60px; display: block; margin-bottom: 25px; filter: drop-shadow(0 0 10px rgba(0, 255, 106, 0.2)); }
+        .nav-card h2 { color: #fff; font-family: var(--font-display); margin-bottom: 12px; font-size: 28px; }
+        .nav-card p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="hero-section">
+        <h1 class="hero-title">MalariaScope</h1>
+        
+        <div class="nav-container">
+            <a href="test-model.html" class="nav-card">
+                <i>⚡</i>
+                <h2>Test Model</h2>
+                <p>Upload microscope specimen images and execute neural diagnostic analysis.</p>
+            </a>
+
+            <a href="model-details.html" class="nav-card">
+                <i>📊</i>
+                <h2>Model Details</h2>
+                <p>View CNN architecture layers, training history, and performance metrics.</p>
+            </a>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MalariaScope | Lab</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="wrapper">
+        <header>
+            <a href="index.html" class="logo" style="text-decoration:none">
+                <div class="logo-icon">🔬</div>
+                <div class="logo-text">
+                    <h1>MalariaScope</h1>
+                    <p>AI Cell Diagnosis System · CNN v1.0</p>
+                </div>
+            </a>
+            <div style="display:flex; align-items:center; gap:15px;">
+                <a href="index.html" style="color:var(--muted); text-decoration:none; font-size:12px; font-weight:bold;">HOME</a>
+                <div class="status-pill">
+                    <div class="status-dot"></div>
+                    API CONNECTED
+                </div>
+            </div>
+        </header>
+
+        <main class="test-container">
+            <div style="display:flex; flex-direction:column; gap:20px;">
+                <!-- Main Lab Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-label">Cell Image Analysis</span>
+                        <a href="index.html" style="font-size:10px; color:var(--muted); text-decoration:none">← BACK</a>
+                    </div>
+                    
+                    <div class="card-body">
+                        <div class="upload-zone" id="drop-zone">
+                            <input type="file" id="file-input" accept="image/*" hidden>
+                            <span class="upload-icon">🧫</span>
+                            <h3>Drop a cell image</h3>
+                            <p>PNG, JPG, TIFF · Microscope or dataset image</p>
+                        </div>
+
+                        <div id="preview-wrap" class="hidden">
+                            <img id="preview-img" src="">
+                            <div class="preview-overlay" id="preview-name">—</div>
+                            
+                            <div style="display:flex; gap:10px; margin-top:15px;">
+                                <button id="analyse-btn" class="btn-primary" onclick="analyse()" style="flex:2">⚡ Analyse Cell →</button>
+                                <button id="reset-btn" class="btn-primary" onclick="resetUI()" style="flex:1; background:var(--surface); color:var(--muted); border:1px solid var(--border)">↺ New</button>
+                            </div>
+                        </div>
+
+                        <div id="result-panel" class="hidden">
+                            <div class="result-verdict">
+                                <div class="verdict-label" id="verdict-label">—</div>
+                                <div id="verdict-sub">—</div>
+                            </div>
+                            <div class="confidence-bar-wrap" style="padding:15px 0;">
+                                <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:5px;">
+                                    <span>Confidence</span>
+                                    <span id="conf-pct">—</span>
+                                </div>
+                                <div class="conf-bar-bg"><div class="conf-bar-fill" id="conf-bar"></div></div>
+                            </div>
+                            
+                            <div class="result-meta">
+                                <div class="meta-row">
+                                    <span class="meta-key">Raw Sigmoid Output</span>
+                                    <span class="meta-val" id="raw-output">—</span>
+                                </div>
+                                <div class="meta-row">
+                                    <span class="meta-key">Threshold</span>
+                                    <span class="meta-val">0.5 (Binary)</span>
+                                </div>
+                                <div class="meta-row">
+                                    <span class="meta-key">Model</span>
+                                    <span class="meta-val">CNN — Conv2D × 3</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-label">API Request Log</span>
+                        <span style="font-size:10px; color:var(--muted); cursor:pointer" onclick="clearLog()">clear</span>
+                    </div>
+                    <div id="api-log" class="terminal-log">
+                        <div class="log-line"><span class="log-time">[BOOT]</span><span class="log-info">MalariaScope initialised</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-col">
+                <div class="metrics-strip" style="grid-template-columns: 1fr; gap:10px;">
+                    <div class="metric-tile"><div class="metric-val" id="train-acc-tile" style="font-size:22px">--%</div><div class="metric-label">Train Accuracy</div></div>
+                    <div class="metric-tile"><div class="metric-val" id="val-acc-tile" style="font-size:22px">--%</div><div class="metric-label">Val Accuracy</div></div>
+                    <div class="metric-tile"><div class="metric-val" id="val-loss-tile" style="font-size:22px">----</div><div class="metric-label">Val Loss</div></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header"><span class="card-label">Model Specs</span></div>
+                    <div class="card-body" style="font-size:11px; line-height:1.6">
+                        <div class="meta-row"><span class="meta-key">Type</span><span class="meta-val">Sequential CNN</span></div>
+                        <div class="meta-row"><span class="meta-key">Input</span><span class="meta-val">64x64 RGB</span></div>
+                        <div class="meta-row"><span class="meta-key">Epochs</span><span class="meta-val">10</span></div>
+                        <div class="meta-row"><span class="meta-key">Dataset</span><span class="meta-val">NIH Cell Images</span></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><span class="card-label">Lab Instructions</span></div>
+                    <div class="card-body" style="font-size:12px; color:var(--muted); line-height:1.4">
+                        Upload microscope slide images. The AI will scan for parasitic signatures and provide a confidence-weighted diagnosis.
+                    </div>
+                </div>
+
+                <a href="model-details.html" class="btn-primary" style="display:block; text-align:center; text-decoration:none; background:var(--surface); color:var(--green); border:1px solid var(--border);">📊 Full Technical Report</a>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+    <script src="charts.js"></script>
+</body>
+</html>

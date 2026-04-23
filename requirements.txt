@@ -1,0 +1,7 @@
+streamlit
+tensorflow
+pillow
+numpy
+flask
+flask-cors
+h5py

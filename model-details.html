@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MalariaScope | Model Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="wrapper">
+        <header>
+            <a href="index.html" class="logo" style="text-decoration:none">
+                <div class="logo-icon">📊</div>
+                <div class="logo-text">
+                    <h1>Model Report</h1>
+                    <p>Technical Evaluation · CNN v1.0</p>
+                </div>
+            </a>
+            <div style="display:flex; gap:15px; align-items:center;">
+                <a href="index.html" style="color:var(--muted); text-decoration:none; font-size:12px; font-weight:bold;">HOME</a>
+                <a href="test-model.html" style="color:var(--green); text-decoration:none; font-size:12px; font-weight:bold;">← BACK TO LAB</a>
+            </div>
+        </header>
+
+        <main>
+            <!-- All 4 Metrics Tiles Restored -->
+            <div class="metrics-strip">
+                <div class="metric-tile">
+                    <div class="metric-val" id="train-acc-tile">--%</div>
+                    <div class="metric-label">Train Accuracy</div>
+                </div>
+                <div class="metric-tile">
+                    <div class="metric-val" id="val-acc-tile">--%</div>
+                    <div class="metric-label">Val Accuracy</div>
+                </div>
+                <div class="metric-tile">
+                    <div class="metric-val" id="train-loss-tile">----</div>
+                    <div class="metric-label">Train Loss</div>
+                </div>
+                <div class="metric-tile">
+                    <div class="metric-val" id="val-loss-tile">----</div>
+                    <div class="metric-label">Val Loss</div>
+                </div>
+            </div>
+
+            <div class="main-grid">
+                <div class="card">
+                    <div class="card-header"><span class="card-label">Training Progress (Accuracy)</span></div>
+                    <div class="card-body">
+                        <canvas id="accuracyChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-label">Training Progress (Loss)</span></div>
+                    <div class="card-body">
+                        <canvas id="lossChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESTORED: Neural Network Architecture -->
+            <div class="card" style="margin-top:20px;">
+                <div class="card-header"><span class="card-label">Neural Network Architecture</span></div>
+                <div class="card-body">
+                    <div class="result-meta" style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+                        <div>
+                            <div class="meta-row"><span class="meta-key">Layer 1</span><span class="meta-val">Conv2D (16 filters, 3x3)</span></div>
+                            <div class="meta-row"><span class="meta-key">Layer 2</span><span class="meta-val">MaxPooling2D (2x2)</span></div>
+                            <div class="meta-row"><span class="meta-key">Layer 3</span><span class="meta-val">Conv2D (32 filters, 3x3)</span></div>
+                            <div class="meta-row"><span class="meta-key">Layer 4</span><span class="meta-val">MaxPooling2D (2x2)</span></div>
+                        </div>
+                        <div>
+                            <div class="meta-row"><span class="meta-key">Layer 5</span><span class="meta-val">Conv2D (64 filters, 3x3)</span></div>
+                            <div class="meta-row"><span class="meta-key">Layer 6</span><span class="meta-val">Flatten</span></div>
+                            <div class="meta-row"><span class="meta-key">Layer 7</span><span class="meta-val">Dense (128 units, ReLU)</span></div>
+                            <div class="meta-row"><span class="meta-key">Output</span><span class="meta-val">Dense (1 unit, Sigmoid)</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESTORED: Dataset Information -->
+            <div class="card" style="margin-top:20px;">
+                <div class="card-header"><span class="card-label">Dataset Information</span></div>
+                <div class="card-body" style="font-size:13px; color:var(--muted); line-height:1.6;">
+                    The model was trained on the NIH Malaria Dataset, consisting of 27,558 cell images. 
+                    Preprocessing included resizing to 64x64 pixels and normalization. 
+                    The validation split was 20% to ensure robust generalization against unseen microscope samples.
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="charts.js"></script>
+</body>
+</html>

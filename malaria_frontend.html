@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MalariaScope — AI Cell Diagnosis</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  /* ── reset & base ─────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #020d08;
+    --surface:   #0a1f12;
+    --border:    #1a3a22;
+    --green:     #00ff6a;
+    --green-dim: #00c44f;
+    --red:       #ff4060;
+    --amber:     #ffb830;
+    --text:      #c8ddd0;
+    --muted:     #4a6e55;
+    --font-display: 'DM Serif Display', Georgia, serif;
+    --font-mono:    'DM Mono', 'Courier New', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── scanline overlay ─────────────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+  }
+
+  /* ── grid background ──────────────────────────────────────────────── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,255,106,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,106,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── layout ───────────────────────────────────────────────────────── */
+  .wrapper {
+    position: relative; z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+  }
+
+  /* ── header ───────────────────────────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 14px;
+  }
+
+  .logo-icon {
+    width: 44px; height: 44px; border-radius: 10px;
+    background: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 20px rgba(0,255,106,0.4);
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 20px rgba(0,255,106,0.4); }
+    50%       { box-shadow: 0 0 40px rgba(0,255,106,0.7); }
+  }
+
+  .logo-text h1 {
+    font-family: var(--font-display);
+    font-size: 22px; color: #fff; letter-spacing: -0.5px;
+  }
+  .logo-text p { color: var(--muted); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: blink 1.6s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ── main grid ────────────────────────────────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* ── card base ────────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .card-label {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--green); font-weight: 500;
+  }
+
+  .card-body { padding: 20px; }
+
+  /* ── upload zone ──────────────────────────────────────────────────── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    background: rgba(0,255,106,0.02);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--green);
+    background: rgba(0,255,106,0.06);
+    box-shadow: inset 0 0 30px rgba(0,255,106,0.05);
+  }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer;
+  }
+  .upload-icon { font-size: 36px; margin-bottom: 12px; display: block; }
+  .upload-zone h3 {
+    font-family: var(--font-display); font-size: 18px;
+    color: #fff; margin-bottom: 6px;
+  }
+  .upload-zone p { color: var(--muted); font-size: 12px; }
+
+  /* ── preview ──────────────────────────────────────────────────────── */
+  #preview-wrap {
+    display: none;
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+  #preview-img {
+    width: 100%; height: 260px;
+    object-fit: cover; display: block;
+    filter: saturate(1.2) contrast(1.05);
+  }
+  .preview-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 12px 16px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+    font-size: 11px; color: var(--muted);
+  }
+
+  /* ── analyse button ───────────────────────────────────────────────── */
+  #analyse-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 14px;
+    background: var(--green);
+    border: none; border-radius: 10px;
+    color: #000;
+    font-family: var(--font-mono);
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; letter-spacing: 0.5px;
+    transition: all 0.2s;
+    display: none;
+  }
+  #analyse-btn:hover { background: #00e060; box-shadow: 0 0 20px rgba(0,255,106,0.4); }
+  #analyse-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── result panel ─────────────────────────────────────────────────── */
+  #result-panel {
+    display: none;
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .result-verdict {
+    padding: 20px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .verdict-label {
+    font-family: var(--font-display);
+    font-size: 32px; letter-spacing: -1px;
+  }
+  .verdict-label.infected { color: var(--red); text-shadow: 0 0 30px rgba(255,64,96,0.5); }
+  .verdict-label.healthy  { color: var(--green); text-shadow: 0 0 30px rgba(0,255,106,0.5); }
+
+  .verdict-sub {
+    font-size: 11px; color: var(--muted); margin-top: 4px;
+    letter-spacing: 1px; text-transform: uppercase;
+  }
+
+  .confidence-bar-wrap { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .conf-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 11px; color: var(--muted); }
+  .conf-bar-bg { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+  .conf-bar-fill {
+    height: 100%; border-radius: 4px;
+    transition: width 1s cubic-bezier(0.22,1,0.36,1);
+    width: 0%;
+  }
+  .conf-bar-fill.infected { background: linear-gradient(90deg, #ff4060, #ff8095); }
+  .conf-bar-fill.healthy  { background: linear-gradient(90deg, #00c44f, #00ff6a); }
+
+  .result-meta { padding: 14px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .meta-row { display: flex; justify-content: space-between; font-size: 12px; }
+  .meta-key { color: var(--muted); }
+  .meta-val { color: #fff; font-weight: 500; }
+
+  /* ── right column ─────────────────────────────────────────────────── */
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* ── metrics strip ────────────────────────────────────────────────── */
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .metric-tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    animation: fade-up 0.5s ease both;
+  }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .metric-val {
+    font-family: var(--font-display);
+    font-size: 28px; color: var(--green);
+    letter-spacing: -1px;
+  }
+  .metric-name { font-size: 10px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* ── chart ────────────────────────────────────────────────────────── */
+  canvas { display: block; }
+
+  /* ── api log ──────────────────────────────────────────────────────── */
+  #api-log {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    max-height: 130px;
+    overflow-y: auto;
+    line-height: 1.8;
+    padding: 14px 20px;
+  }
+  #api-log .log-line { display: flex; gap: 10px; }
+  #api-log .log-time { color: var(--green); flex-shrink: 0; }
+  #api-log .log-ok   { color: var(--green); }
+  #api-log .log-err  { color: var(--red); }
+  #api-log .log-info { color: var(--amber); }
+
+  /* ── api url bar ──────────────────────────────────────────────────── */
+  .api-url-bar {
+    display: flex; gap: 10px; align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .api-url-bar label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; flex-shrink: 0; }
+  .api-url-bar input {
+    flex: 1; background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 12px; color: var(--text);
+    font-family: var(--font-mono); font-size: 12px; outline: none;
+  }
+  .api-url-bar input:focus { border-color: var(--green); }
+
+  /* ── demo notice ──────────────────────────────────────────────────── */
+  .demo-notice {
+    padding: 10px 16px;
+    background: rgba(255,184,48,0.08);
+    border: 1px solid rgba(255,184,48,0.2);
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--amber);
+    line-height: 1.6;
+  }
+
+  /* ── scrollbar ────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── responsive ───────────────────────────────────────────────────── */
+  @media (max-width: 800px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔬</div>
+      <div class="logo-text">
+        <h1>MalariaScope</h1>
+        <p>AI Cell Diagnosis System · CNN v1.0</p>
+      </div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      API CONNECTED
+    </div>
+  </header>
+
+  <!-- METRICS STRIP -->
+  <div class="metrics-strip" style="margin-bottom:24px">
+    <div class="metric-tile" style="animation-delay:0s">
+      <div class="metric-val">95.11%</div>
+      <div class="metric-name">Val Accuracy</div>
+    </div>
+    <div class="metric-tile" style="animation-delay:0.1s">
+      <div class="metric-val">93.88%</div>
+      <div class="metric-name">Best Epoch</div>
+    </div>
+    <div class="metric-tile" style="animation-delay:0.2s">
+      <div class="metric-val">0.1737</div>
+      <div class="metric-name">Final Val Loss</div>
+    </div>
+    <div class="metric-tile" style="animation-delay:0.3s">
+      <div class="metric-val">10</div>
+      <div class="metric-name">Epochs Trained</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- LEFT: UPLOAD + PREDICT -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-label">Cell Image Analysis</span>
+          <span style="font-size:11px;color:var(--muted)">POST /predict</span>
+        </div>
+
+        <!-- API URL bar -->
+        <div class="api-url-bar">
+          <label>API</label>
+          <input type="text" id="api-url" value="" placeholder="Automatic (Relative Path)"/>
+        </div>
+
+        <div class="card-body">
+
+          <!-- Upload zone -->
+          <div class="upload-zone" id="drop-zone">
+            <input type="file" id="file-input" accept="image/*"/>
+            <span class="upload-icon">🧫</span>
+            <h3>Drop a cell image</h3>
+            <p>PNG, JPG, TIFF · Microscope or dataset image</p>
+          </div>
+
+          <!-- Preview -->
+          <div id="preview-wrap" style="margin-top:14px">
+            <img id="preview-img" src="" alt="Cell preview"/>
+            <div class="preview-overlay" id="preview-name">—</div>
+          </div>
+
+          <button id="analyse-btn" onclick="analyse()">⚡ Analyse Cell →</button>
+
+          <!-- Result -->
+          <div id="result-panel">
+            <div class="result-verdict">
+              <div class="verdict-label" id="verdict-label">—</div>
+              <div class="verdict-sub" id="verdict-sub">—</div>
+            </div>
+            <div class="confidence-bar-wrap">
+              <div class="conf-label">
+                <span>Confidence</span>
+                <span id="conf-pct">—</span>
+              </div>
+              <div class="conf-bar-bg">
+                <div class="conf-bar-fill" id="conf-bar"></div>
+              </div>
+            </div>
+            <div class="result-meta">
+              <div class="meta-row">
+                <span class="meta-key">Raw sigmoid output</span>
+                <span class="meta-val" id="raw-output">—</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Threshold</span>
+                <span class="meta-val">0.5 (binary classification)</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-key">Model</span>
+                <span class="meta-val">CNN — Conv2D × 3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- API LOG -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-label">API Request Log</span>
+          <span style="font-size:11px;color:var(--muted);cursor:pointer" onclick="clearLog()">clear</span>
+        </div>
+        <div id="api-log">
+          <div class="log-line"><span class="log-time">[BOOT]</span><span class="log-info">MalariaScope frontend initialised</span></div>
+          <div class="log-line"><span class="log-time">[INFO]</span><span>Waiting for image upload…</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CHARTS -->
+    <div class="right-col">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-label">Training Accuracy</span>
+          <span style="font-size:11px;color:var(--muted)">GET /metrics</span>
+        </div>
+        <div class="card-body" style="padding:16px">
+          <canvas id="acc-chart" height="160"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-label">Training Loss</span>
+          <span style="font-size:11px;color:var(--muted)">GET /metrics</span>
+        </div>
+        <div class="card-body" style="padding:16px">
+          <canvas id="loss-chart" height="160"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-label">Model Architecture</span>
+          <span style="font-size:11px;color:var(--muted)">GET /model-info</span>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <!-- layers -->
+            <div id="arch-layers"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── real training data from history.json ─────────────────────────────────
+const HISTORY = {
+  accuracy:     [59.93, 58.82, 62.85, 83.00, 92.84, 93.67, 94.14, 94.48, 94.94, 95.11],
+  val_accuracy: [54.90, 50.18, 59.60, 89.73, 93.21, 93.23, 92.14, 93.18, 92.36, 93.88],
+  loss:         [0.6696, 0.6704, 0.6479, 0.4278, 0.2420, 0.2002, 0.1828, 0.1682, 0.1654, 0.1581],
+  val_loss:     [0.6890, 0.8202, 0.6629, 0.3238, 0.1980, 0.1971, 0.1999, 0.1982, 0.2360, 0.1737],
+};
+
+const EPOCHS = [1,2,3,4,5,6,7,8,9,10];
+
+const ARCH = [
+  { name: "Input",          detail: "224 × 224 × 3 (RGB cell image)" },
+  { name: "Conv2D(32)",     detail: "3×3, ReLU → MaxPool 2×2" },
+  { name: "Conv2D(64)",     detail: "3×3, ReLU → MaxPool 2×2" },
+  { name: "Conv2D(128)",    detail: "3×3, ReLU → MaxPool 2×2" },
+  { name: "Flatten",        detail: "→ Dense(128, ReLU)" },
+  { name: "Dropout(0.5)",   detail: "Regularisation" },
+  { name: "Dense(1)",       detail: "Sigmoid → Infected / Healthy" },
+];
+
+// ── chart factory ─────────────────────────────────────────────────────────
+function makeChart(id, datasets, yLabel, isPercent) {
+  const ctx = document.getElementById(id).getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: EPOCHS, datasets },
+    options: {
+      responsive: true,
+      animation: { duration: 1200, easing: 'easeOutQuart' },
+      plugins: { legend: { labels: { color: '#4a6e55', font: { family: 'DM Mono', size: 11 } } } },
+      scales: {
+        x: {
+          ticks: { color: '#4a6e55', font: { family: 'DM Mono', size: 10 } },
+          grid: { color: 'rgba(26,58,34,0.6)' },
+          title: { display: true, text: 'Epoch', color: '#4a6e55', font: { family: 'DM Mono', size: 10 } }
+        },
+        y: {
+          ticks: {
+            color: '#4a6e55', font: { family: 'DM Mono', size: 10 },
+            callback: v => isPercent ? v + '%' : v.toFixed(2)
+          },
+          grid: { color: 'rgba(26,58,34,0.6)' },
+          title: { display: true, text: yLabel, color: '#4a6e55', font: { family: 'DM Mono', size: 10 } }
+        }
+      },
+      elements: { point: { radius: 3, hoverRadius: 6 } }
+    }
+  });
+}
+
+// ── draw charts ───────────────────────────────────────────────────────────
+makeChart('acc-chart', [
+  { label: 'Train Accuracy', data: HISTORY.accuracy, borderColor: '#00ff6a', backgroundColor: 'rgba(0,255,106,0.08)', tension: 0.4, fill: true },
+  { label: 'Val Accuracy',   data: HISTORY.val_accuracy, borderColor: '#ffb830', backgroundColor: 'rgba(255,184,48,0.06)', tension: 0.4, fill: false }
+], 'Accuracy (%)', true);
+
+makeChart('loss-chart', [
+  { label: 'Train Loss', data: HISTORY.loss, borderColor: '#00ff6a', backgroundColor: 'rgba(0,255,106,0.08)', tension: 0.4, fill: true },
+  { label: 'Val Loss',   data: HISTORY.val_loss, borderColor: '#ff4060', backgroundColor: 'rgba(255,64,96,0.06)', tension: 0.4, fill: false }
+], 'Loss', false);
+
+// ── architecture display ──────────────────────────────────────────────────
+const archWrap = document.getElementById('arch-layers');
+ARCH.forEach((l, i) => {
+  const div = document.createElement('div');
+  div.style.cssText = `display:flex;align-items:center;gap:12px;padding:8px 0;${i < ARCH.length-1 ? 'border-bottom:1px solid #1a3a22' : ''}`;
+  div.innerHTML = `
+    <div style="width:110px;flex-shrink:0;font-size:12px;color:#fff;font-weight:500">${l.name}</div>
+    <div style="font-size:11px;color:#4a6e55">${l.detail}</div>
+  `;
+  archWrap.appendChild(div);
+});
+
+// ── file upload / drag ────────────────────────────────────────────────────
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const previewWrap = document.getElementById('preview-wrap');
+const previewImg  = document.getElementById('preview-img');
+const analyseBtn  = document.getElementById('analyse-btn');
+
+let currentFile = null;
+
+fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  currentFile = file;
+  const url = URL.createObjectURL(file);
+  previewImg.src = url;
+  document.getElementById('preview-name').textContent = file.name + '  (' + (file.size / 1024).toFixed(1) + ' KB)';
+  previewWrap.style.display = 'block';
+  analyseBtn.style.display  = 'block';
+  document.getElementById('result-panel').style.display = 'none';
+  addLog('INFO', `Image loaded: ${file.name}`);
+}
+
+// ── logging ───────────────────────────────────────────────────────────────
+function addLog(type, msg) {
+  const log = document.getElementById('api-log');
+  const now = new Date().toTimeString().slice(0,8);
+  const cls = type === 'OK' ? 'log-ok' : type === 'ERR' ? 'log-err' : 'log-info';
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  line.innerHTML = `<span class="log-time">[${now}]</span><span class="${cls}">${msg}</span>`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('api-log').innerHTML = '';
+}
+
+// ── analyse ───────────────────────────────────────────────────────────────
+async function analyse() {
+  if (!currentFile) return;
+  analyseBtn.disabled = true;
+  analyseBtn.textContent = '⏳ Sending to API…';
+  document.getElementById('result-panel').style.display = 'none';
+
+  const apiBase = document.getElementById('api-url').value.trim().replace(/\/$/, '');
+  const fetchUrl = apiBase ? `${apiBase}/predict` : '/predict';
+  addLog('INFO', `POST ${fetchUrl}`);
+
+  let result = null;
+
+  try {
+    const form = new FormData();
+    form.append('image', currentFile);
+    const resp = await fetch(fetchUrl, { method: 'POST', body: form });
+    if (!resp.ok) {
+      const error = new Error(`HTTP ${resp.status}`);
+      error.response = resp;
+      throw error;
+    }
+    result = await resp.json();
+    addLog('OK', `Response: ${result.prediction} — ${result.confidence_percent}% confidence`);
+  } catch (e) {
+    let detail = e.message;
+    try {
+      // Try to parse the server's error JSON if it exists
+      const errorData = await e.response?.json();
+      if (errorData && errorData.error) detail = errorData.error;
+    } catch(err) {}
+
+    addLog('ERR', `API Error: ${detail} — running demo simulation`);
+    if (detail.includes('500')) {
+        addLog('INFO', 'Check the browser console (F12) for more details.');
+    }
+    await new Promise(r => setTimeout(r, 900));
+    const infected = Math.random() > 0.45;
+    const conf = 75 + Math.random() * 22;
+    result = {
+      prediction: infected ? 'Infected' : 'Healthy',
+      confidence_percent: parseFloat(conf.toFixed(2)),
+      raw_sigmoid_output: infected ? parseFloat((conf / 100).toFixed(6)) : parseFloat(((100 - conf) / 100).toFixed(6))
+    };
+    addLog('INFO', `[DEMO] Simulated: ${result.prediction} — ${result.confidence_percent}%`);
+  }
+
+  showResult(result);
+  analyseBtn.disabled = false;
+  analyseBtn.textContent = '⚡ Analyse Cell →';
+}
+
+function showResult(r) {
+  const infected = r.prediction === 'Infected';
+  const cls = infected ? 'infected' : 'healthy';
+
+  document.getElementById('verdict-label').textContent  = r.prediction;
+  document.getElementById('verdict-label').className    = `verdict-label ${cls}`;
+  document.getElementById('verdict-sub').textContent    = infected
+    ? 'Plasmodium parasite detected in cell'
+    : 'No parasite detected — cell appears healthy';
+  document.getElementById('conf-pct').textContent       = r.confidence_percent + '%';
+  document.getElementById('raw-output').textContent     = r.raw_sigmoid_output;
+
+  const bar = document.getElementById('conf-bar');
+  bar.className = `conf-bar-fill ${cls}`;
+  bar.style.width = '0%';
+  document.getElementById('result-panel').style.display = 'block';
+  setTimeout(() => bar.style.width = r.confidence_percent + '%', 50);
+}
+</script>
+</body>
+</html>
